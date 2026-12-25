@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>로미살롱 매장관리</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://coaspsgiloyjolttmwze.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://coaspsgiloyjolttmwze.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" type="image/png" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="로미살롱"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600&display=swap">
 <style>
@@ -164,7 +166,12 @@ async function http(path,body,tok){
   if(!r.ok)throw new Bad(j?.message||j?.msg||j?.error_description||j?.error_code||'오류',r.status,j?.details||j?.code);return j}finally{clearTimeout(k)}}
 const mk=j=>({at:j.access_token,rt:j.refresh_token,ex:Date.now()+(j.expires_in-90)*1000});
 /* 매장 전용 주소(#k=열쇠)로 한 번 열면 이 기기가 기억한다 */
-if(location.hash.startsWith('#k='))LS.set('key',location.hash.slice(3));
+const keyin=t=>/(?:^|[#&]k=)([\w-]{6,})$/.exec(t.trim())?.[1];
+{const k=keyin(location.hash);if(k)LS.set('key',k)}
+/* 아이폰은 홈 화면 아이콘이 사파리와 기억을 따로 쓴다. 주소 끝에 열쇠를 계속 남겨 아이콘에도 같이 담기게 한다 */
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+const hsh=v=>'#'+v+(IOS&&LS.get('key')?(v?'&':'')+'k='+LS.get('key'):'');
+if(IOS&&LS.get('key')&&!keyin(location.hash))history.replaceState(null,'',hsh(location.hash.slice(1).split('&')[0]));
 const door=async pin=>mk(await http('/functions/v1/salon-setup',{key:LS.get('key')||'',...(pin?{pin}:{})}));
 /* 창을 두 개 열어도 로그인 갱신은 한 번만 */
 const lock=f=>navigator.locks?navigator.locks.request('romi-auth',f):f();
@@ -268,7 +275,7 @@ addEventListener('beforeunload',e=>{if(pend()){e.preventDefault();e.returnValue=
 /* ===== 로그인 ===== */
 const plain=h=>{document.body.classList.add('out');$('main').innerHTML=`<section class="login">${h}</section>`};
 const fld=(id,l,t,x='')=>`<label class="lb">${l}<input id="${id}" type="${t}" ${x}></label>`;
-const keyview=()=>plain('<h1>로미살롱</h1><p>매장 전용 주소로 열어주세요. 받으신 주소를 누르면 바로 열리고, 이 기기는 다음부터 기억합니다.</p>');
+const keyview=()=>plain('<h1>로미살롱</h1><p>받으신 매장 주소를 아래에 붙여넣고 열기를 눌러주세요. 한 번만 하면 됩니다.</p><label class="lb">매장 주소<input id="kin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="kerr" class="red" role="alert"></p><button class="go" data-a="keygo">열기</button>');
 const lmsg=e=>e.message==='pin'?'비밀번호가 맞지 않습니다.':e.message==='wait'?'여러 번 틀려서 잠시 막혔습니다. 10분 뒤에 다시 해주세요.':e.s?'열지 못했습니다. ('+e.message+')':'인터넷 연결을 확인해 주세요.';
 const bye=s=>s&&fetch(SB.url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+s.at}}).catch(()=>{});
 /* 로그인은 저절로 이어진다. 매장 주소를 바꾼 경우에만 여기로 온다 */
@@ -438,7 +445,7 @@ function visit(x,full){const b=bkt(x),t=tip(x),li=(a,v)=>`<tr><td class="mute">$
  ${full?`<table><tbody>${x.ln.map(l=>li(esc(M(l.m).n)+(l.x?` (할인 ${won(l.x)})`:''),won(l.p-l.x))).join('')}${x.dep?li('디파짓으로 미리 냄',won(x.dep)):''}${x.pc?li('카드로 낸 시술비',won(x.pc)):''}${x.pk?li('현금으로 낸 시술비',won(x.pk)):''}${x.po?li(esc(x.poh)+'로 낸 시술비',won(x.po)):''}${tip(x,0)?li('카드팁',won(tip(x,0))):''}${tip(x,1)?li('현금팁',won(tip(x,1))):''}${t?'':li('팁','없음')}<tr><td><b>모두 낸 금액</b></td><td class="r"><b>${won(svc(x)+t)}</b></td></tr></tbody></table>`:''}</div>
  ${x.memo&&!hush()?`<div><b class="sm">시술 메모</b><br><span style="white-space:pre-line">${esc(x.memo)}</span></div>`:''}${full?`<div class="row"><button data-a="vmemo" data-v="${x.id}">${x.memo?'시술 메모 수정':'시술 메모 쓰기'}</button><button data-a="sedit" data-v="${x.id}">매출 수정</button></div>`:''}</div></details>`}
 function cpage(i){const c=C(i),s=cstat(i),no=mine(),up=db.bk.filter(b=>b.cid===i&&act(b)&&b.d>=ny().d).sort((a,b)=>a.d.localeCompare(b.d)||a.t-b.t);
- return`<div class="gap cpg"><div><button data-a="hback">${ui.res?'검색 결과로 돌아가기':'다른 손님 찾기'}</button></div><div><h1>${mark(i)}${esc(c.name)}</h1><p class="mute">${tel(c)}, ${s.n?`${s.n}번 방문, 최근 ${nice(s.last)}`:'첫 방문 손님'}${P(c.st)&&c.st!=='none'?`, 담당 ${esc(P(c.st).n)}`:''}</p>${c.memo.length&&!hush()?`<div class="cmm">${c.memo.map((m,k)=>`<div><span>${esc(m.t)}</span> <time>${nice(m.d)} ${esc(m.by)}</time>${no?'':`<button class="link" data-a="delm" data-v="${k}">지우기</button>`}</div>`).join('')}</div>`:''}${hush()||!c.tag?'':`<span class="tag d">${esc(c.tag)}</span>`}</div>${warn(i)}${no?'':`<div class="big2"><button class="go" data-a="bookc" data-v="${i}">예약 잡기</button><button data-a="salec" data-v="${i}">매출 입력</button></div>`}
+ return`<div class="gap cpg"><div><button data-a="hback">${ui.cl?.cid===i?'마감으로 돌아가기':ui.res?'검색 결과로 돌아가기':'다른 손님 찾기'}</button></div><div><h1>${mark(i)}${esc(c.name)}</h1><p class="mute">${tel(c)}, ${s.n?`${s.n}번 방문, 최근 ${nice(s.last)}`:'첫 방문 손님'}${P(c.st)&&c.st!=='none'?`, 담당 ${esc(P(c.st).n)}`:''}</p>${c.memo.length&&!hush()?`<div class="cmm">${c.memo.map((m,k)=>`<div><span>${esc(m.t)}</span> <time>${nice(m.d)} ${esc(m.by)}</time>${no?'':`<button class="link" data-a="delm" data-v="${k}">지우기</button>`}</div>`).join('')}</div>`:''}${hush()||!c.tag?'':`<span class="tag d">${esc(c.tag)}</span>`}</div>${warn(i)}${no?'':`<div class="big2"><button class="go" data-a="bookc" data-v="${i}">예약 잡기</button><button data-a="salec" data-v="${i}">매출 입력</button></div>`}
  ${up.length?`<section><h2>잡힌 예약</h2>${up.map(b=>`<button class="li" style="grid-template-columns:minmax(0,1fr) auto" data-a="bk" data-v="${b.id}"><span><b>${nice(b.d)} ${hm(b.t)}</b><br><span class="mute">${esc(names(b.it))}, ${esc(P(b.st).n)}</span>${depo(b)?'<br>'+depo(b):''}</span><span class="tag n">${ST[b.s]}</span></button>`).join('')}</section>`:''}
  <section><h2 style="margin-bottom:8px">과거 내역 ${s.n}번</h2>${no||hush()?'':tipsum(s.s)}${s.n?`<div class="hh" style="margin-top:10px"><span>날짜</span><span>디자이너</span><span>시술</span>${no||hush()?'':'<span class="r">시술비</span><span class="r">팁</span><span class="r">합계</span><span class="r">비율</span>'}</div>${s.s.map(x=>visit(x,!no&&!hush())).join('')}<p class="sm mute" style="margin-top:6px">줄을 누르면 몇 시에 왔다 갔는지, 카드와 현금을 얼마씩 냈는지 나옵니다.</p>`:'<p class="mute">방문 기록이 없습니다.</p>'}</section>
  <section${hush()?' hidden':''}><h2>고객 메모</h2><div class="row" style="margin-top:6px"><input id="nm" class="grow" style="width:auto" placeholder="취향, 시술 내용, 받은 금액" aria-label="새 메모"><button data-a="addm">메모 추가</button></div></section>
@@ -446,7 +453,7 @@ function cpage(i){const c=C(i),s=cstat(i),no=mine(),up=db.bk.filter(b=>b.cid===i
 /* 금액 칸에 숫자가 아닌 것이 있으면 그 칸으로 보내고 저장하지 않는다 */
 const BADN='금액은 숫자로만 적어주세요. 예: 120 또는 16.20',badn=box=>{const e=[...box.querySelectorAll('input[inputmode=decimal]')].find(e=>e.offsetParent&&!okn(e.value));if(e)e.focus();return e};
 const pays=x=>{const n=new Set(x.ln.map(l=>l.st)).size,p=[x.pc+tip(x,0)?'카드 '+won(x.pc+tip(x,0)):'',x.pk+tip(x,1)?'현금 '+won(x.pk+tip(x,1)):'',x.po?esc(x.poh)+' '+won(x.po):'',x.dep?'디파짓 '+won(x.dep):''].filter(Boolean).join('<br>');return n>1?`<span class="sm mute">${n===2?'두':n} 분 합계</span><br>${p}`:p};
-const stab=s=>s.length?db.staff.map(p=>{const L=s.filter(x=>x.ln.some(l=>l.st===p.id));if(!L.length)return'';const v=sum(L,x=>sum(x.ln.filter(l=>l.st===p.id),l=>l.p-l.x));return`<section style="margin-top:16px"><div class="row sp" style="margin-bottom:4px"><h3 style="font-size:19px">${esc(p.n)} ${won(v)}</h3><span>${kline(kcount(L,p.id))}</span></div><table class="stack"><thead><tr><th>손님</th><th>시간</th><th>시술</th><th class="r">시술 금액</th><th class="r">팁</th><th>결제</th><th></th></tr></thead><tbody>${L.map(x=>{const k=kind(x,p.id),me=x.ln.filter(l=>l.st===p.id);return`<tr class="kr${k}"><td><span>${kbox(k)}<b>${esc(C(x.cid)?.name||'손님')}</b></span></td><td><span>${when(x)}</span></td><td>${me.map(l=>esc(M(l.m).n)).join('<br>')}</td><td class="r">${won(sum(me,l=>l.p-l.x))}</td><td class="r">${won(sum(x.tip[p.id]||[]))}</td><td><span>${pays(x)}</span></td><td class="r"><button data-a="sedit" data-v="${x.id}">수정</button></td></tr>`}).join('')}</tbody></table></section>`}).join(''):'<p class="mute">입력한 매출이 없습니다.</p>';
+const stab=s=>s.length?db.staff.map(p=>{const L=s.filter(x=>x.ln.some(l=>l.st===p.id));if(!L.length)return'';const v=sum(L,x=>sum(x.ln.filter(l=>l.st===p.id),l=>l.p-l.x));return`<section style="margin-top:16px"><div class="row sp" style="margin-bottom:4px"><h3 style="font-size:19px">${esc(p.n)} ${won(v)}</h3><span>${kline(kcount(L,p.id))}</span></div><table class="stack"><thead><tr><th>손님</th><th>시간</th><th>시술</th><th class="r">시술 금액</th><th class="r">팁</th><th>결제</th><th></th></tr></thead><tbody>${L.map(x=>{const k=kind(x,p.id),me=x.ln.filter(l=>l.st===p.id);return`<tr class="kr${k}"><td><span>${kbox(k)}${C(x.cid)?`<button class="link" data-a="ccust" data-v="${x.cid}"><b>${esc(C(x.cid).name)}</b></button>`:'<b>손님</b>'}</span></td><td><span>${when(x)}</span></td><td>${me.map(l=>esc(M(l.m).n)).join('<br>')}</td><td class="r">${won(sum(me,l=>l.p-l.x))}</td><td class="r">${won(sum(x.tip[p.id]||[]))}</td><td><span>${pays(x)}</span></td><td class="r"><button data-a="sedit" data-v="${x.id}">수정</button></td></tr>`}).join('')}</tbody></table></section>`}).join(''):'<p class="mute">입력한 매출이 없습니다.</p>';
 /* 하루 집계: 카드와 현금에는 각각의 팁이 들어간다 */
 function calc(d){const s=db.sale.filter(x=>x.d===d),etc={};s.forEach(x=>{if(x.po)etc[x.poh]=(etc[x.poh]||0)+x.po});
  return{keep:kept(d),svc:sum(s,svc),tip:sum(s,x=>tip(x)),card:sum(s,x=>x.pc+tip(x,0)),cash:sum(s,x=>x.pk+tip(x,1)),dep:sum(s,x=>x.dep||0),dn:s.filter(x=>x.dep).length,etc,dx:{keep:kents(d).length,ref:db.bk.filter(b=>lostb(b)&&b.dx?.d===d&&b.dx.k==='ref'&&!kents(d).some(e=>e.q===b)).length},by:db.staff.map(p=>({id:p.id,n:p.n,c:s.filter(x=>x.ln.some(l=>l.st===p.id)).length,v:sum(s,x=>sum(x.ln.filter(l=>l.st===p.id),l=>l.p-l.x)),t:sum(s,x=>sum(x.tip[p.id]||[]))})).filter(x=>x.c||x.t)}}
@@ -525,8 +532,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='opw')
 /* ===== 버튼 동작 ===== */
 const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch(e){show('복사할 내용',`<textarea rows="10" id="cp">${esc(t)}</textarea><p class="mute">자동 복사가 막혀 있습니다. 위 내용을 선택해 복사하세요.</p>`)}};
 const A={
- x:shut,...A0,impgo(_,b){impgo(b)},pinf(){pinform()},pinset(_,b){pinset(b)},reload(){location.reload()},
- tab(v){ui.tab=v;if(v==='home'){ui.cid=null;ui.hq='';ui.res=false}if(location.hash!=='#'+v)location.hash=v;draw();scrollTo(0,0)},day(v){ui.d=v;ui.term=ui.drawer=undefined;draw()},toclose(v){ui.d=v;A.tab('closing')},
+ x:shut,...A0,impgo(_,b){impgo(b)},pinf(){pinform()},pinset(_,b){pinset(b)},reload(){location.reload()},keygo(){const k=keyin($('kin').value);if(!k){$('kerr').textContent='매장 주소가 아닙니다. 받으신 주소를 처음부터 끝까지 복사해서 붙여넣어 주세요.';return}LS.set('key',k);history.replaceState(null,'','#k='+k);location.reload()},
+ tab(v){ui.cl=null;ui.tab=v;if(v==='home'){ui.cid=null;ui.hq='';ui.res=false}if(location.hash!==hsh(v))location.hash=hsh(v);draw();scrollTo(0,0)},day(v){ui.d=v;ui.term=ui.drawer=undefined;draw()},toclose(v){ui.d=v;A.tab('closing')},
  new(v,e){if(mine())return;newBook(e.dataset.t?{st:e.dataset.st,t:+e.dataset.t}:{})},bk(v){bkView(+v)},walk(){newSale()},
  blk(v){const b=db.blk.find(x=>x.id===+v);if(mine())return;show('막아둔 시간',`<p>${nice(b.d)} ${hm(b.t)}, ${P(b.st).n}, ${b.dur}분</p><p>${esc(b.why)}</p>`,`<button class="go" data-a="unblk" data-v="${v}">예약 다시 받기</button>`)},unblk(v){shut();change('막아둔 시간을 풀었습니다',()=>db.blk=db.blk.filter(b=>b.id!==+v))},
  mkblk(){const f={...F};if(f.t==null)return err('막을 시간을 골라주세요.');if(clash(f).some(b=>b.cid))return err('이 시간에 예약이 있어 막을 수 없습니다.');shut();change(`${P(f.st).n} ${hm(f.t)} 예약을 막았습니다`,()=>db.blk.push({id:db.id++,d:f.d,t:f.t,dur:Math.min(f.dur,END-f.t),st:f.st,why:f.memo||'개인 일정'}))},
@@ -541,7 +548,7 @@ const A={
  dx(v,e){const k=e.dataset.x,z=ny(),o=db.bk.find(x=>x.id===+v).dx;if(o?.k===k)return;change(`디파짓 ${DX[k]}으로 적었습니다`,()=>{const q=db.bk.find(x=>x.id===+v);q.dx={k,d:z.d,t:z.t,by:me()};setkeep(q,k==='keep')});bkView(+v)},
  pay(v){newSale(db.bk.find(b=>b.id===+v))},cust(v){$('hits').hidden=true;$('q').value='';custView(+v)},bookc(v){const st=C(+v).st;newBook({cid:+v,...(P(st)&&st!=='none'&&work(P(st))?{st}:{})})},
  /* 오늘 예약이 있는 손님이면 그 예약에 매출을 붙인다 */
- salec(v){const b=db.bk.find(b=>b.cid===+v&&b.d===ny().d&&act(b));newSale(b,+v)},hback(){if(ui.res){ui.cid=null;return draw()}A.tab('home');$('hq').focus()},view(v){ui.view=v;draw()},hhow(v){ui.H.how=v;document.querySelectorAll('[data-a=hhow]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))},
+ salec(v){const b=db.bk.find(b=>b.cid===+v&&b.d===ny().d&&act(b));newSale(b,+v)},ccust(v){const y=scrollY,d=ui.d;A.cust(v);ui.cl={cid:+v,d,y};draw()},hback(){const f=ui.cl;if(f&&f.cid===ui.cid){ui.d=f.d;A.tab('closing');return scrollTo(0,f.y)}if(ui.res){ui.cid=null;return draw()}A.tab('home');$('hq').focus()},view(v){ui.view=v;draw()},hhow(v){ui.H.how=v;document.querySelectorAll('[data-a=hhow]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))},
  vk(v){F.vk=+v===autok()?null:+v;saleForm()},
  dep(v){F.dep=+v;repay();saleForm()},
  slot(v,e){F.st=e.dataset.st;(F.co||[]).forEach(o=>{if(o.st===F.st)o.st=''});F.t=+e.dataset.t;F.okc=false;bookForm()},
@@ -665,7 +672,7 @@ document.addEventListener('dragstart',e=>{const b=e.target.closest?.('.bk');if(b
 document.addEventListener('dragover',e=>{const s=e.target.closest?.('.slot');document.querySelectorAll('.slot.over').forEach(x=>x!==s&&x.classList.remove('over'));if(s&&drag){e.preventDefault();s.classList.add('over')}});
 document.addEventListener('drop',e=>{const s=e.target.closest?.('.slot');if(!s||!drag)return;e.preventDefault();const b=db.bk.find(x=>x.id===drag),v={...b,st:s.dataset.st,t:+s.dataset.t};if(v.t+v.dur>END)return toast('영업시간을 넘어 옮길 수 없습니다');if(clash(v).length)return toast('그 시간에 이미 예약이 있습니다. 겹쳐 넣으려면 예약 수정에서 시간을 눌러주세요');if(ask(v).length)return toast(ask(v)[0]+'. 옮기려면 예약 수정에서 바꿔주세요');change(`${C(b.cid).name} 손님을 ${P(v.st).n} ${hm(v.t)}로 옮겼습니다`,()=>Object.assign(db.bk.find(x=>x.id===v.id),{st:v.st,t:v.t,dbl:false}))});
 document.addEventListener('dragend',()=>{drag=null;document.querySelectorAll('.bk').forEach(x=>x.style.pointerEvents='');document.querySelectorAll('.slot.over').forEach(x=>x.classList.remove('over'))});
-const route=()=>{const h=location.hash.slice(1);if([...TABS,...SUB].some(t=>t[0]===h)&&h!==ui.tab&&!document.body.classList.contains('out')){ui.tab=h;draw()}};addEventListener('hashchange',route);
+const route=()=>{const h=location.hash.slice(1).split('&')[0];if([...TABS,...SUB].some(t=>t[0]===h)&&h!==ui.tab&&!document.body.classList.contains('out')){ui.tab=h;draw()}};addEventListener('hashchange',route);
 /* 예약판: 예약에 마우스를 올리면 손님 정보를 바로 보여준다. 휴대폰은 누르면 열리는 창을 그대로 쓴다 */
 const hv=document.createElement('div');hv.id='hv';hv.hidden=true;document.body.append(hv);let hvb=null;
 const hvhtml=b=>{const c=C(b.cid),l=cstat(c.id).s.find(s=>s.bid!==b.id&&s.d<=ny().d)?.d,n=l&&Math.round((D(ny().d)-D(l))/864e5),row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
