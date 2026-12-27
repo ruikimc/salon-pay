@@ -820,7 +820,7 @@ function pday(p,w,d){const c=pterm(p,w).sch[dow(d)],o=db.pay.day[d+'|'+p.id],u=c
  if(u&&db.pay.closed[d])return{h:0,uh,off:1,ch:1,w:'매장 휴무'};return u?{...u,uh,h:uh}:{h:0,uh:0,none:1}}
 const cent=n=>Math.round((n+Number.EPSILON)*100)/100,usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 카드 팁은 이 비율만큼 빼고 준다. 비율을 바꾸려면 이 숫자만 고치면 된다. 하루 단위로 센트까지 맞춘다 */
-const TIPCUT=.03,tcut=g=>cent(g*TIPCUT),TCP=cent(TIPCUT*100)+'%';
+const TIPCUT=.024,tcut=g=>cent(g*TIPCUT),TCP=cent(TIPCUT*100)+'%';
 /* ===== 내 주급: 끝난 근무와 입력된 팁만 더한다. 대표 화면의 주급 계산(pday, pterm)을 그대로 쓴다 ===== */
 const meP=()=>db.pay.p[0],payof=(t,H,U)=>t.kind==='hour'?cent(cent(Math.min(40,H)*t.rate)+cent(Math.max(0,H-40)*t.rate*1.5)):cent(U?t.net*H/U:0);
 function mework(w){const p=meP(),t=p&&pterm(p,w);if(!t)return null;const n=ny(),U=sum(wdays(w).map(d=>pday(p,w,d)),x=>x.uh),done=db.pay.done[w]?.rows?.find(r=>r.id===p.id);let H=0,all=0;

@@ -784,7 +784,7 @@ function pday(p,w,d){const c=pterm(p,w).sch[dow(d)],o=db.pay.day[d+'|'+p.id],u=c
  if(u&&db.pay.closed[d])return{h:0,uh,off:1,ch:1,w:'매장 휴무'};return u?{...u,uh,h:uh}:{h:0,uh:0,none:1}}
 const cent=n=>Math.round((n+Number.EPSILON)*100)/100,usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 카드 팁은 이 비율만큼 빼고 준다. 비율을 바꾸려면 이 숫자만 고치면 된다. 하루 단위로 센트까지 맞춘다 */
-const TIPCUT=.03,tcut=g=>cent(g*TIPCUT),TCP=cent(TIPCUT*100)+'%';
+const TIPCUT=.024,tcut=g=>cent(g*TIPCUT),TCP=cent(TIPCUT*100)+'%';
 /* 한 사람의 한 주 주급 */
 function prow(p,w){const t=pterm(p,w),D7=wdays(w),days=D7.map(d=>pday(p,w,d)),H=sum(days,x=>x.h),U=sum(days,x=>x.uh),r={id:p.id,n:p.n,kind:t.kind,days,H,li:[]};
  if(t.kind==='hour'){const b=Math.min(40,H),o=Math.max(0,H-40);r.li.push([`${b}시간 × ${won(t.rate)}`,cent(b*t.rate)]);if(o)r.li.push([`40시간 넘은 ${o}시간 × ${usd(t.rate*1.5)}`,cent(o*t.rate*1.5)])}
